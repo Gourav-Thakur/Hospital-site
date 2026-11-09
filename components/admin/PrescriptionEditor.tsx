@@ -7,7 +7,7 @@ import {
   DOCTOR_NAME, DOCTOR_TITLE, EYE_HEALTH_QUOTE,
 } from "@/lib/pms-types";
 
-type P = { id: number; name: string; dob: string | null; sex: string | null; patientNo: string; phone: string; allergies: string | null };
+type P = { id: number; name: string; dob: string | null; sex: string | null; patientNo: string; phone: string; email: string | null; allergies: string | null };
 
 const TEAL = "#0F766E";
 const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -253,7 +253,10 @@ export default function PrescriptionEditor({ patient, letterhead }: { patient: P
               <span><b>Patient:</b> {patient.name}</span>
               <span><b>Age/Sex:</b> {ageFromDob(patient.dob) || "—"}{patient.sex ? ` / ${patient.sex[0].toUpperCase()}` : ""}</span>
               <span><b>Date:</b> {longDate(today)}</span>
-              <span style={{ gridColumn: "span 3" }}><b>Contact:</b> {patient.phone}</span>
+              <span style={{ gridColumn: "span 3", overflowWrap: "anywhere" }}><b>Contact:</b> {patient.phone}</span>
+              {patient.email && (
+                <span style={{ gridColumn: "span 3", overflowWrap: "anywhere" }}><b>Email:</b> {patient.email}</span>
+              )}
             </div>
 
             {patient.allergies && <div style={{ color: "#b91c1c", fontWeight: 700, fontSize: "12px", marginBottom: "8px" }}>Allergies: {patient.allergies}</div>}

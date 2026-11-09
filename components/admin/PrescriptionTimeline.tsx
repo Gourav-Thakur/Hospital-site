@@ -40,7 +40,7 @@ function ReadOnlyField({ label, value }: { label: string; value: string | null |
   return (
     <div>
       <div className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">{label}</div>
-      <div className="min-h-10 whitespace-pre-wrap rounded-lg border border-app bg-app px-3 py-2 text-sm">
+      <div className="min-w-0 min-h-10 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg border border-app bg-app px-3 py-2 text-sm">
         {value?.trim() || "—"}
       </div>
     </div>
