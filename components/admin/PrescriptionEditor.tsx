@@ -26,6 +26,24 @@ const BORDER = "#cbd5e1";
 const HEAD_BG = "#f1f5f9";
 const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
+function prescriptionFilename(patientName: string, now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  const datePart = `${get("day")}${get("month")}${get("year")}`;
+  const timePart = `${get("hour")}${get("minute")}`;
+  const safeName = patientName.trim().replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_-]/g, "") || "Patient";
+  return `${datePart}_${safeName}_${timePart}`;
+}
+
 async function readApiResponse(res: Response): Promise<unknown> {
   const body = await res.text();
   let data: unknown;
@@ -180,6 +198,13 @@ export default function PrescriptionEditor({ patient, letterhead }: { patient: P
       });
       const d = await res.json();
       if (!res.ok) { setError(d.error || "Failed to save."); return; }
+      const prevTitle = document.title;
+      document.title = prescriptionFilename(patient.name);
+      const restoreTitle = () => {
+        document.title = prevTitle;
+        window.removeEventListener("afterprint", restoreTitle);
+      };
+      window.addEventListener("afterprint", restoreTitle);
       setTimeout(() => window.print(), 100);
     } finally {
       setSaving(false);
