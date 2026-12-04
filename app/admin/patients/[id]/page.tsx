@@ -16,9 +16,9 @@ function fmtDate(d: string | null) {
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div>
+    <div className="min-w-0">
       <div className="text-xs font-bold uppercase tracking-wide text-muted mb-1">{label}</div>
-      <div className="text-app">{value || "—"}</div>
+      <div className="min-w-0 text-app [overflow-wrap:anywhere]">{value || "—"}</div>
     </div>
   );
 }

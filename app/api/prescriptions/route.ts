@@ -3,6 +3,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { prescription, prescriptionItem, patient } from "@/db/schema";
 import { getAdmin } from "@/lib/require-admin";
+import { serializeRxItemNote } from "@/lib/pms-types";
 
 export const runtime = "nodejs";
 
@@ -56,8 +57,10 @@ export async function POST(req: NextRequest) {
   let refraction: unknown = null;
   if (body.refraction) {
     const r = body.refraction as Record<string, unknown>;
-    const right = eye(r.right), left = eye(r.left), ipd = str(r.ipd), remarks = str(r.remarks);
-    if (hasEye(right) || hasEye(left) || ipd || remarks) refraction = { right, left, ipd, remarks };
+    const right = eye(r.right), left = eye(r.left), ipd = str(r.ipd), lensType = str(r.lensType), remarks = str(r.remarks);
+    if (hasEye(right) || hasEye(left) || ipd || lensType || remarks) {
+      refraction = { right, left, ipd, lensType, remarks };
+    }
   }
   // Clinical findings — store only if something was entered.
   let findings: unknown = null;
@@ -65,12 +68,58 @@ export async function POST(req: NextRequest) {
     const f = body.findings as Record<string, unknown>;
     const pair = (o: unknown) => { const p = (o ?? {}) as Record<string, unknown>; return { right: str(p.right), left: str(p.left) }; };
     const iop = pair(f.iop), slitLamp = pair(f.slitLamp), fundus = pair(f.fundus);
-    if (iop.right || iop.left || slitLamp.right || slitLamp.left || fundus.right || fundus.left) findings = { iop, slitLamp, fundus };
+    const history = str(f.history), complaints = str(f.complaints), diagnosis = str(f.diagnosis);
+
+    let visualAcuity: unknown = undefined;
+    if (f.visualAcuity && typeof f.visualAcuity === "object") {
+      const va = f.visualAcuity as Record<string, unknown>;
+      const vaPair = (o: unknown) => {
+        const p = (o ?? {}) as Record<string, unknown>;
+        return { rightDist: str(p.rightDist), rightNear: str(p.rightNear), leftDist: str(p.leftDist), leftNear: str(p.leftNear) };
+      };
+      const ucva = vaPair(va.ucva);
+      const phRaw = (va.ph ?? {}) as Record<string, unknown>;
+      const ph = { rightDist: str(phRaw.rightDist), leftDist: str(phRaw.leftDist) };
+      const bcva = vaPair(va.bcva);
+      if (
+        ucva.rightDist || ucva.rightNear || ucva.leftDist || ucva.leftNear ||
+        ph.rightDist || ph.leftDist ||
+        bcva.rightDist || bcva.rightNear || bcva.leftDist || bcva.leftNear
+      ) {
+        visualAcuity = { ucva, ph, bcva };
+      }
+    }
+
+    if (
+      iop.right || iop.left || slitLamp.right || slitLamp.left || fundus.right || fundus.left ||
+      history || complaints || diagnosis || visualAcuity
+    ) {
+      findings = {
+        iop,
+        slitLamp,
+        fundus,
+        ...(history ? { history } : {}),
+        ...(complaints ? { complaints } : {}),
+        ...(diagnosis ? { diagnosis } : {}),
+        ...(visualAcuity ? { visualAcuity } : {}),
+      };
+    }
   }
 
   const rawItems = Array.isArray(body.items) ? body.items : [];
   const items = rawItems
-    .map((it) => ({ medicineName: String((it as Record<string, unknown>)?.medicineName ?? "").trim(), note: String((it as Record<string, unknown>)?.note ?? "").trim() }))
+    .map((it) => {
+      const row = (it ?? {}) as Record<string, unknown>;
+      return {
+        medicineName: str(row.medicineName),
+        note: serializeRxItemNote({
+          dosage: str(row.dosage),
+          duration: str(row.duration),
+          eye: str(row.eye),
+          note: str(row.note),
+        }),
+      };
+    })
     .filter((it) => it.medicineName);
 
   if (!Number.isInteger(patientId) || patientId <= 0) return NextResponse.json({ error: "Invalid patient." }, { status: 400 });
