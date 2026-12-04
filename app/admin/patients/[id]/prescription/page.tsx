@@ -19,7 +19,7 @@ export default async function PrescriptionPage({ params }: { params: { id: strin
     <PrescriptionEditor
       patient={{
         id: p.id, name: p.name, dob: p.dob, sex: p.sex,
-        patientNo: p.patientNo, phone: p.phone, email: p.email, allergies: p.allergies,
+        patientNo: p.patientNo, phone: p.phone, email: p.email, address: p.address, allergies: p.allergies,
       }}
       letterhead={lh?.value ?? null}
     />

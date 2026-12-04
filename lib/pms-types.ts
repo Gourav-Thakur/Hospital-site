@@ -141,35 +141,128 @@ export const MAX_BOOK_DAYS_AHEAD = 90;
 // ---- Medicines & prescriptions ----
 export type Medicine = { id: number; name: string; active: boolean };
 
-export type RxLine = { medicineName: string; note: string };
+export type EyeSelection = "OD" | "OS" | "OU" | "";
+export type RxLine = {
+  medicineName: string;
+  dosage: string;
+  duration: string;
+  eye: EyeSelection;
+};
+
+export function serializeRxItemNote(line: { dosage?: string; duration?: string; eye?: string; note?: string }): string {
+  const dosage = (line.dosage ?? "").trim();
+  const duration = (line.duration ?? "").trim();
+  const eye = (line.eye ?? "").trim();
+  if (!dosage && !duration && !eye) {
+    return (line.note ?? "").trim();
+  }
+  return JSON.stringify({ dosage, duration, eye });
+}
+
+export function parseRxItemNote(note: string | null | undefined): { dosage: string; duration: string; eye: EyeSelection } {
+  const raw = (note ?? "").trim();
+  if (!raw) return { dosage: "", duration: "", eye: "" };
+  if (raw.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const eyeVal = String(parsed.eye ?? "").trim();
+      const eye: EyeSelection = eyeVal === "OD" || eyeVal === "OS" || eyeVal === "OU" ? eyeVal : "";
+      return {
+        dosage: String(parsed.dosage ?? "").trim(),
+        duration: String(parsed.duration ?? "").trim(),
+        eye,
+      };
+    } catch {
+      // fall through to plain text
+    }
+  }
+  return { dosage: raw, duration: "", eye: "" };
+}
+
+export const LENS_TYPES = ["Single Vision", "Bifocal", "PAL"] as const;
 
 export type EyeRx = { sph: string; cyl: string; axis: string; va: string; add: string };
-export type Refraction = { right: EyeRx; left: EyeRx; ipd: string; remarks: string };
+export type Refraction = {
+  right: EyeRx;
+  left: EyeRx;
+  ipd: string;
+  lensType?: string;
+  remarks: string;
+};
+
+export type VisualAcuityPair = { rightDist: string; rightNear: string; leftDist: string; leftNear: string };
+export type VisualAcuity = {
+  ucva: VisualAcuityPair;
+  ph: { rightDist: string; leftDist: string };
+  bcva: VisualAcuityPair;
+};
+
 export type Findings = {
   iop: { right: string; left: string };
   slitLamp: { right: string; left: string };
   fundus: { right: string; left: string };
+  history?: string;
+  complaints?: string;
+  diagnosis?: string;
+  visualAcuity?: VisualAcuity;
 };
 
 export const emptyEye = (): EyeRx => ({ sph: "", cyl: "", axis: "", va: "", add: "" });
-export const emptyRefraction = (): Refraction => ({ right: emptyEye(), left: emptyEye(), ipd: "", remarks: "" });
+export const emptyRefraction = (): Refraction => ({
+  right: emptyEye(),
+  left: emptyEye(),
+  ipd: "",
+  lensType: "",
+  remarks: "",
+});
+export const emptyVisualAcuity = (): VisualAcuity => ({
+  ucva: { rightDist: "", rightNear: "", leftDist: "", leftNear: "" },
+  ph: { rightDist: "", leftDist: "" },
+  bcva: { rightDist: "", rightNear: "", leftDist: "", leftNear: "" },
+});
 export const emptyFindings = (): Findings => ({
   iop: { right: "", left: "" },
   slitLamp: { right: "", left: "" },
   fundus: { right: "", left: "" },
+  history: "",
+  complaints: "",
+  diagnosis: "",
+  visualAcuity: emptyVisualAcuity(),
 });
 
 export function refractionHasData(r: Refraction): boolean {
   const eye = (e: EyeRx) => e.sph || e.cyl || e.axis || e.va || e.add;
-  return Boolean(eye(r.right) || eye(r.left) || r.ipd || r.remarks);
+  return Boolean(eye(r.right) || eye(r.left) || r.ipd || r.lensType || r.remarks);
+}
+export function visualAcuityHasData(va?: VisualAcuity | null): boolean {
+  if (!va) return false;
+  return Boolean(
+    va.ucva.rightDist || va.ucva.rightNear || va.ucva.leftDist || va.ucva.leftNear ||
+    va.ph.rightDist || va.ph.leftDist ||
+    va.bcva.rightDist || va.bcva.rightNear || va.bcva.leftDist || va.bcva.leftNear
+  );
 }
 export function findingsHasData(f: Findings): boolean {
-  return Boolean(f.iop.right || f.iop.left || f.slitLamp.right || f.slitLamp.left || f.fundus.right || f.fundus.left);
+  return Boolean(
+    f.iop.right || f.iop.left ||
+    f.slitLamp.right || f.slitLamp.left ||
+    f.fundus.right || f.fundus.left ||
+    f.history || f.complaints || f.diagnosis ||
+    visualAcuityHasData(f.visualAcuity)
+  );
 }
 
-// Single-doctor clinic — used on the printed prescription footer/signature.
+// Single-doctor clinic — used on the printed prescription header/footer.
+export const CLINIC_NAME = "VISION HOUSE";
+export const CLINIC_SUBTITLE = "Center for Ophthalmic Care & Microsurgery";
 export const DOCTOR_NAME = "Dr. R.K Thakur";
+export const DOCTOR_QUALIFICATION = "MS, DNB (Ophthalmology)";
+export const DOCTOR_REG_NO = "[Reg. Number]";
 export const DOCTOR_TITLE = "Consultant Ophthalmologist";
+export const CLINIC_ADDRESS_LINE1 = "Chiroundi, Morabadi, Ranchi";
+export const CLINIC_ADDRESS_LINE2 = "Jharkhand - 834008";
+export const CLINIC_PHONE = "+91 XXXXX XXXXX";
+export const CLINIC_WEBSITE = "www.visionhouseophthalmology.com";
 export const EYE_HEALTH_QUOTE = "Your eyes are the windows to the world — a yearly check-up keeps the view clear.";
 
 export function ageFromDob(dob: string | null): string {

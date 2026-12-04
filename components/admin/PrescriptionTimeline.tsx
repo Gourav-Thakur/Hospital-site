@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Pagination from "./Pagination";
-import type { Findings, Refraction } from "@/lib/pms-types";
+import { parseRxItemNote, visualAcuityHasData, type Findings, type Refraction } from "@/lib/pms-types";
 
 type PrescriptionSummary = {
   id: number;
@@ -195,7 +195,7 @@ export default function PrescriptionTimeline({ patientId }: { patientId: number 
                     onClick={() => deletePrescription(rx.id)}
                     disabled={deletingId !== null}
                     aria-label={`Delete prescription from ${date}`}
-                    className="shrink-0 rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/40"
+                    className="shrink-0 border-none px-3 py-2 text-sm font-semibold text-red-600 outline-none ring-0 hover:underline focus:outline-none focus:ring-0 disabled:opacity-50"
                   >
                     {deletingId === rx.id ? "Deleting…" : "Delete"}
                   </button>
@@ -236,7 +236,7 @@ export default function PrescriptionTimeline({ patientId }: { patientId: number 
                     type="button"
                     onClick={() => deletePrescription(selectedId)}
                     disabled={deletingId !== null}
-                    className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950/40"
+                    className="border-none px-3 py-1.5 text-sm font-semibold text-red-600 outline-none ring-0 hover:underline focus:outline-none focus:ring-0 disabled:opacity-50"
                   >
                     {deletingId === selectedId ? "Deleting…" : "Delete"}
                   </button>
@@ -264,21 +264,88 @@ export default function PrescriptionTimeline({ patientId }: { patientId: number 
                     <h3 className="mb-3 text-base font-bold">Medicines</h3>
                     {detail.items.length ? (
                       <div className="space-y-3">
-                        {detail.items.map((item, index) => (
-                          <div key={item.id} className="grid gap-3 rounded-xl border border-app bg-app p-4 sm:grid-cols-[minmax(0,1fr)_2fr]">
-                            <ReadOnlyField label={`Medicine ${index + 1}`} value={item.medicineName} />
-                            <ReadOnlyField label="Dosage / Instructions" value={item.note} />
-                          </div>
-                        ))}
+                        {detail.items.map((item, index) => {
+                          const parsed = parseRxItemNote(item.note);
+                          return (
+                            <div key={item.id} className="grid gap-3 rounded-xl border border-app bg-app p-4 sm:grid-cols-[minmax(0,1.2fr)_1.2fr_0.7fr_0.5fr]">
+                              <ReadOnlyField label={`Medicine ${index + 1}`} value={item.medicineName} />
+                              <ReadOnlyField label="Dosage & Frequency" value={parsed.dosage} />
+                              <ReadOnlyField label="Duration" value={parsed.duration} />
+                              <ReadOnlyField label="Eye" value={parsed.eye} />
+                            </div>
+                          );
+                        })}
                       </div>
                     ) : (
                       <p className="rounded-xl border border-app bg-app p-4 text-sm text-muted">No medicines entered.</p>
                     )}
                   </section>
 
+                  {(detail.findings?.history || detail.findings?.complaints || detail.findings?.diagnosis) && (
+                    <section className="grid gap-4 sm:grid-cols-2">
+                      {detail.findings?.history && (
+                        <ReadOnlyField label="Ocular & Medical History" value={detail.findings.history} />
+                      )}
+                      {detail.findings?.complaints && (
+                        <ReadOnlyField label="Chief Complaints" value={detail.findings.complaints} />
+                      )}
+                      {detail.findings?.diagnosis && (
+                        <div className="sm:col-span-2">
+                          <ReadOnlyField label="Diagnosis" value={detail.findings.diagnosis} />
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {visualAcuityHasData(detail.findings?.visualAcuity) && detail.findings?.visualAcuity && (
+                    <section>
+                      <h3 className="mb-3 text-base font-bold">Visual Acuity Assessment</h3>
+                      <div className="overflow-x-auto rounded-xl border border-app">
+                        <table className="w-full min-w-[540px] text-left text-sm">
+                          <thead className="bg-app text-xs uppercase text-muted">
+                            <tr>
+                              <th rowSpan={2} className="px-4 py-2">Testing Parameter</th>
+                              <th colSpan={2} className="px-3 py-2 text-center">Right Eye (OD)</th>
+                              <th colSpan={2} className="px-3 py-2 text-center">Left Eye (OS)</th>
+                            </tr>
+                            <tr>
+                              <th className="px-3 py-2 text-center">Distance</th>
+                              <th className="px-3 py-2 text-center">Near</th>
+                              <th className="px-3 py-2 text-center">Distance</th>
+                              <th className="px-3 py-2 text-center">Near</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr className="border-t border-app">
+                              <th className="px-4 py-2 font-semibold">Unaided (UCVA)</th>
+                              <td className="px-3 py-2 text-center">{detail.findings.visualAcuity.ucva.rightDist || "—"}</td>
+                              <td className="px-3 py-2 text-center">{detail.findings.visualAcuity.ucva.rightNear || "—"}</td>
+                              <td className="px-3 py-2 text-center">{detail.findings.visualAcuity.ucva.leftDist || "—"}</td>
+                              <td className="px-3 py-2 text-center">{detail.findings.visualAcuity.ucva.leftNear || "—"}</td>
+                            </tr>
+                            <tr className="border-t border-app">
+                              <th className="px-4 py-2 font-semibold">Pinhole (PH)</th>
+                              <td className="px-3 py-2 text-center">{detail.findings.visualAcuity.ph.rightDist || "—"}</td>
+                              <td className="px-3 py-2 text-center text-muted">—</td>
+                              <td className="px-3 py-2 text-center">{detail.findings.visualAcuity.ph.leftDist || "—"}</td>
+                              <td className="px-3 py-2 text-center text-muted">—</td>
+                            </tr>
+                            <tr className="border-t border-app">
+                              <th className="px-4 py-2 font-semibold">Best Corrected (BCVA)</th>
+                              <td className="px-3 py-2 text-center">{detail.findings.visualAcuity.bcva.rightDist || "—"}</td>
+                              <td className="px-3 py-2 text-center">{detail.findings.visualAcuity.bcva.rightNear || "—"}</td>
+                              <td className="px-3 py-2 text-center">{detail.findings.visualAcuity.bcva.leftDist || "—"}</td>
+                              <td className="px-3 py-2 text-center">{detail.findings.visualAcuity.bcva.leftNear || "—"}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  )}
+
                   {detail.refraction && (
                     <section>
-                      <h3 className="mb-3 text-base font-bold">Eye Power (Refraction)</h3>
+                      <h3 className="mb-3 text-base font-bold">Refraction / Acceptance</h3>
                       <div className="overflow-x-auto rounded-xl border border-app">
                         <table className="w-full min-w-[540px] text-left text-sm">
                           <thead className="bg-app text-xs uppercase text-muted">
@@ -299,8 +366,9 @@ export default function PrescriptionTimeline({ patientId }: { patientId: number 
                           </tbody>
                         </table>
                       </div>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <div className="mt-3 grid gap-3 sm:grid-cols-3">
                         <ReadOnlyField label="IPD" value={detail.refraction.ipd} />
+                        <ReadOnlyField label="Lens Type" value={detail.refraction.lensType} />
                         <ReadOnlyField label="Remarks" value={detail.refraction.remarks} />
                       </div>
                     </section>
